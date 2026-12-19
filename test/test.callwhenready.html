@@ -43,14 +43,18 @@
             });
             require(['localforage'], function(localforage) {
                 window.localforage = localforage;
-                require([
-                    '/test/test.api.js',
-                    '/test/test.config.js',
-                    '/test/test.datatypes.js',
-                    '/test/test.drivers.js',
-                    '/test/test.iframes.js',
-                    '/test/test.webworkers.js'
-                ], mocha.run);  // Run tests
+                // Load test.api.js first: RequireJS runs plain scripts in
+                // the order they arrive, and the driver selection test in
+                // test.api.js must run before other tests change the driver.
+                require(['/test/test.api.js'], function() {
+                    require([
+                        '/test/test.config.js',
+                        '/test/test.datatypes.js',
+                        '/test/test.drivers.js',
+                        '/test/test.iframes.js',
+                        '/test/test.webworkers.js'
+                    ], mocha.run); // Run tests
+                });
             });
         }
         // Disable warning
