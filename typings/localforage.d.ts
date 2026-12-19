@@ -25,7 +25,7 @@ interface LocalForageDbMethodsCore {
 
     length(callback?: (err: any, numberOfKeys: number) => void): Promise<number>;
 
-    key(keyIndex: number, callback?: (err: any, key: string) => void): Promise<string>;
+    key(keyIndex: number, callback?: (err: any, key: string | null) => void): Promise<string | null>;
 
     keys(callback?: (err: any, keys: string[]) => void): Promise<string[]>;
 
