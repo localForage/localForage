@@ -51,15 +51,10 @@ describe('localForage', function() {
             this.timeout(10000);
             localforage.ready().then(
                 function() {
-                    if (window.require) {
-                        var appropriateDriver1 =
-                            (localforage.supports(localforage.WEBSQL) &&
-                                localforage.WEBSQL) ||
-                            (localforage.supports(localforage.LOCALSTORAGE) &&
-                                localforage.LOCALSTORAGE);
-                        expect(localforage.driver()).to.be(appropriateDriver1);
-                    } else {
+                    try {
                         expect(localforage.driver()).to.be(appropriateDriver);
+                    } catch (e) {
+                        return done(e);
                     }
                     done();
                 },
