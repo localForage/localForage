@@ -87,9 +87,15 @@ namespace LocalForageTest {
         var newNumber: number = num;
     });
 
-    localForage.key(0, (err: any, value: string) => {
+    localForage.key(0, (err: any, value: string | null) => {
         let newError: any = err;
-        let newValue: string = value;
+        let newValue: string | null = value;
+    });
+
+    localForage.key(0).then((value) => {
+        // key() resolves null when there is no key at that index
+        let isNullable: null extends typeof value ? true : false = true;
+        let newValue: string | null = value;
     });
 
     localForage.keys((err: any, keys: Array<string>) => {
