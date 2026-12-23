@@ -428,6 +428,76 @@ SUPPORTED_DRIVERS.forEach(function(driverName) {
                         );
                 });
             });
+
+            describe('when another context upgrades the database first', function() {
+                var open;
+                var name;
+
+                // Before each of the first `races` upgrades of our database,
+                // let another connection create a store of its own, `ahead`
+                // versions past the one that we are about to ask for.
+                function loseUpgradeRaces(races, ahead) {
+                    indexedDB.open = function(dbName, version) {
+                        if (dbName === name && version && races > 0) {
+                            races--;
+                            var rival = open.call(
+                                indexedDB,
+                                dbName,
+                                version + ahead
+                            );
+                            rival.onupgradeneeded = function() {
+                                rival.result.createObjectStore(
+                                    'rival' + version
+                                );
+                            };
+                            rival.onsuccess = function() {
+                                rival.result.close();
+                            };
+                        }
+                        return open.apply(indexedDB, arguments);
+                    };
+                }
+
+                function useTwoStores() {
+                    var stores = ['one', 'two'].map(function(storeName) {
+                        return localforage.createInstance({
+                            name: name,
+                            storeName: storeName,
+                            driver: driverName
+                        });
+                    });
+
+                    return Promise.all(
+                        stores.map(function(store, i) {
+                            return store.setItem('key', i).then(function() {
+                                return store.getItem('key');
+                            });
+                        })
+                    ).then(function(values) {
+                        expect(values).to.eql([0, 1]);
+                    });
+                }
+
+                beforeEach(function() {
+                    open = indexedDB.open;
+                    name = 'upgrade-race-' + Date.now() + Math.random();
+                });
+
+                afterEach(function() {
+                    delete indexedDB.open;
+                    return localforage.dropInstance({ name: name });
+                });
+
+                it('creates its store when the version is already taken', function() {
+                    loseUpgradeRaces(3, 0);
+                    return useTwoStores();
+                });
+
+                it('creates its store when the database is already past the version', function() {
+                    loseUpgradeRaces(3, 1);
+                    return useTwoStores();
+                });
+            });
         }
 
         if (driverName === localforage.WEBSQL) {

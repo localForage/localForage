@@ -63,5 +63,41 @@ DRIVERS.forEach(function(driverName) {
                 value: 'I have been set'
             });
         });
+
+        it('creates stores of the same database in several workers at once', function() {
+            this.timeout(10000);
+
+            var name = 'multistore-workers-' + Date.now();
+            var stores = [['a', 'b', 'c'], ['d', 'e', 'f'], ['g', 'h', 'i']];
+
+            return Promise.all(
+                stores.map(function(storeNames) {
+                    return new Promise(function(resolve, reject) {
+                        var webWorker = new Worker(
+                            '/test/webworker-multistore-client.js'
+                        );
+
+                        webWorker.addEventListener('message', function(e) {
+                            webWorker.terminate();
+                            if (e.data.error) {
+                                reject(new Error(e.data.error));
+                            } else {
+                                resolve(e.data.values);
+                            }
+                        });
+                        webWorker.addEventListener('error', reject);
+
+                        webWorker.postMessage({
+                            name: name,
+                            storeNames: storeNames,
+                            driver: driverName
+                        });
+                    });
+                })
+            ).then(function(values) {
+                expect(values).to.eql(stores);
+                return localforage.dropInstance({ name: name });
+            });
+        });
     });
 });
