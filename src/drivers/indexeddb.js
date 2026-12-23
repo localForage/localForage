@@ -217,8 +217,39 @@ function _getOriginalConnection(dbInfo) {
     return _getConnection(dbInfo, false);
 }
 
+// Other tabs and workers can upgrade the same database at the same time, so
+// the version we ask for may already be taken. Every lost race means that
+// another context has finished its upgrade, so keep trying until our store
+// exists.
 function _getUpgradedConnection(dbInfo) {
-    return _getConnection(dbInfo, true);
+    return _getConnection(dbInfo, true).then(
+        function(db) {
+            if (db.objectStoreNames.contains(dbInfo.storeName)) {
+                return db;
+            }
+
+            // Another context used this version to create a different store.
+            dbInfo.db = db;
+            dbInfo.version = db.version + 1;
+            return _getUpgradedConnection(dbInfo);
+        },
+        function(err) {
+            if (!err || err.name !== 'VersionError') {
+                throw err;
+            }
+
+            // Other contexts have already moved past this version, so start
+            // again from the current one.
+            dbInfo.db = null;
+            return _getOriginalConnection(dbInfo).then(function(db) {
+                dbInfo.db = db;
+                dbInfo.version = db.version;
+                return _isUpgradeNeeded(dbInfo)
+                    ? _getUpgradedConnection(dbInfo)
+                    : db;
+            });
+        }
+    );
 }
 
 function _isUpgradeNeeded(dbInfo, defaultVersion) {
@@ -320,7 +351,9 @@ function _tryReconnect(dbInfo) {
     _deferReadiness(dbInfo);
 
     var dbContext = dbContexts[dbInfo.name];
-    var forages = dbContext.forages;
+    // Skip the instances that are still initializing: they don't have a
+    // `_dbInfo` yet and will get their own connection.
+    var forages = dbContext.forages.filter(forage => forage._dbInfo);
 
     for (var i = 0; i < forages.length; i++) {
         const forage = forages[i];
